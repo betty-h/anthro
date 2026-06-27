@@ -1,0 +1,36 @@
+name: Hourly Fetch and Commit Logs
+
+on:
+  # Allow manual runs from the Actions tab
+  workflow_dispatch:
+  # And also run at minute 0 of every hour (UTC)
+  schedule:
+    # - cron: '0 * * * *'
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v3
+        with:
+          persist-credentials: true
+          fetch-depth: 0
+
+      - name: Fetch & commit logs
+        run: |
+          TIMESTAMP=$(date -u +"%Y%m%dT%H%M%SZ")
+          mkdir -p logs
+
+          curl -s https://reading-logger-backend.onrender.com/sessions \
+            > logs/logs_${TIMESTAMP}.json
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          # add the new file and commit only if different
+          git add logs/logs_${TIMESTAMP}.json
+          git diff --cached --quiet || git commit -m "chore: hourly logs backup ${TIMESTAMP}"
+
+          git push
